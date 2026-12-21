@@ -73,6 +73,18 @@
         opacity: 0.45;
         cursor: not-allowed;
       }
+      #pdfPages {
+        margin-top: 12px;
+      }
+      #pdfPages[hidden] {
+        display: none;
+      }
+      #pdfPage {
+        width: 5em;
+        padding: 7px;
+        border-radius: 6px;
+        border: 1px solid #c6d1e1;
+      }
       .note {
         font-size: 13px;
         line-height: 1.45;
@@ -196,19 +208,32 @@
     <header>
       <div>
         <h1>Photo Text</h1>
-        <p>Edit text on an image with browser OCR</p>
+        <p>Edit text on an image or PDF page</p>
       </div>
       <a href="./index.html">Back to documents</a>
     </header>
     <main>
       <div class="bar">
-        <button class="primary" id="open">Open image</button>
-        <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden />
+        <button class="primary" id="open">Open image or PDF</button>
+        <input
+          type="file"
+          id="file"
+          accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
+          hidden
+        />
         <button id="detect" disabled>Detect text again</button>
         <button id="add" disabled>Add area</button>
         <button id="save" disabled>Save PNG copy</button>
         <button id="copy" disabled>Copy detected text</button>
-        <span id="status">Choose an image to begin</span>
+        <span id="status" role="status">Choose an image or PDF to begin</span>
+      </div>
+      <div id="pdfPages" class="bar" hidden>
+        <button id="previous" aria-label="Previous PDF page">Previous</button>
+        <label for="pdfPage">Page</label>
+        <input id="pdfPage" type="number" min="1" step="1" value="1" />
+        <span id="pageCount"></span>
+        <button id="next" aria-label="Next PDF page">Next</button>
+        <span>Save each edited page as a PNG before changing pages.</span>
       </div>
       <p class="note">
         Select a detected line on the image or in the list, then type a replacement. Changed lines are
@@ -218,7 +243,7 @@
       </p>
       <div class="grid">
         <section class="view">
-          <p id="empty">Open a photo of a document to detect its text</p>
+          <p id="empty">Open or drop an image or PDF to detect its text</p>
           <canvas id="canvas" hidden></canvas>
         </section>
         <aside class="panel">
@@ -274,8 +299,9 @@
         </aside>
       </div>
     </main>
-    <script src="./vendor/tesseract/tesseract.min.js"></script>
-    <script>
+    <script type="module">
+      import { acceptFileDrops, createOcrWorker, isPdf, openPdf, renderPdfPage } from "./pdf-tools.js";
+
       const $ = (id) => document.getElementById(id);
       const canvas = $("canvas"),
         ctx = canvas.getContext("2d"),
@@ -287,6 +313,8 @@
         adding = false,
         start = null,
         filename = "photo",
+        currentPdf = null,
+        pageNumber = 1,
         busy = false;
       canvas.style.display = "none";
       function sample(x, y, w, h) {
@@ -419,6 +447,17 @@
       ["replacement", "x", "y", "width", "size", "fg", "bg", "font"].forEach((id) =>
         $(id).addEventListener("input", updateLine),
       );
+      function setBusy(active) {
+        busy = active;
+        $("open").disabled = active;
+        for (const id of ["add", "save", "detect"]) $(id).disabled = active || canvas.hidden;
+        $("previous").disabled = active || pageNumber <= 1;
+        $("next").disabled = active || !currentPdf || pageNumber >= currentPdf.numPages;
+        $("pdfPage").disabled = active;
+        $("pdfPage").value = pageNumber;
+        document.querySelector(".grid").inert = active;
+      }
+
       async function detect() {
         if (busy) return;
         if (
@@ -426,17 +465,11 @@
           !confirm("Detecting again will discard the current replacements. Continue?")
         )
           return;
-        busy = true;
-        $("detect").disabled = true;
-        $("status").textContent = "Detecting text in your browser...";
+        setBusy(true);
+        $("status").textContent = "Detecting text in your browser…";
         let worker;
         try {
-          worker = await Tesseract.createWorker("eng", 1, {
-            workerPath: "./vendor/tesseract/worker.min.js",
-            corePath: "./vendor/tesseract/core",
-            langPath: "./vendor/tesseract/lang",
-            gzip: false,
-          });
+          worker = await createOcrWorker();
           const result = await worker.recognize(source);
           lines = (result.data.lines || [])
             .filter((r) => r.text.trim() && r.bbox)
@@ -460,50 +493,113 @@
           selectLine(-1);
         } finally {
           if (worker) await worker.terminate();
-          busy = false;
-          $("detect").disabled = false;
+          setBusy(false);
         }
       }
+      function showImage(image) {
+        const scale = Math.min(1, 2000 / Math.max(image.width, image.height));
+        source.width = Math.max(1, Math.round(image.width * scale));
+        source.height = Math.max(1, Math.round(image.height * scale));
+        src.drawImage(image, 0, 0, source.width, source.height);
+        canvas.width = source.width;
+        canvas.height = source.height;
+        canvas.hidden = false;
+        canvas.style.display = "block";
+        $("empty").hidden = true;
+        lines = [];
+        dirty = false;
+        adding = false;
+        start = null;
+        selectLine(-1);
+      }
+
+      async function showPdfPage(pdf, number) {
+        $("status").textContent = "Rendering page " + number + " of " + pdf.numPages + "…";
+        const page = await pdf.getPage(number);
+        try {
+          const raster = await renderPdfPage(page);
+          showImage(raster);
+          raster.width = raster.height = 0;
+          pageNumber = number;
+          $("pdfPage").max = pdf.numPages;
+          $("pageCount").textContent = "of " + pdf.numPages;
+        } finally {
+          page.cleanup();
+        }
+      }
+
+      async function changePage(number) {
+        $("pdfPage").value = pageNumber;
+        if (
+          busy ||
+          !currentPdf ||
+          !Number.isInteger(number) ||
+          number === pageNumber ||
+          number < 1 ||
+          number > currentPdf.numPages
+        )
+          return;
+        if (dirty && !confirm("Discard unsaved changes on this page?")) return;
+        setBusy(true);
+        try {
+          await showPdfPage(currentPdf, number);
+        } catch (error) {
+          $("status").textContent = "Could not display this page. " + error.message;
+          return;
+        } finally {
+          setBusy(false);
+        }
+        await detect();
+      }
+
+      async function openFile(file) {
+        if (!file || busy) return;
+        if (dirty && !confirm("Discard unsaved changes to the current image?")) return;
+        setBusy(true);
+        $("status").textContent = "Opening file…";
+        let nextPdf = null;
+        try {
+          if (isPdf(file)) {
+            nextPdf = await openPdf(file);
+            await showPdfPage(nextPdf, 1);
+          } else {
+            if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+              throw new Error("Choose a PNG, JPEG, WebP or PDF file.");
+            }
+            const image = new Image();
+            image.src = URL.createObjectURL(file);
+            try {
+              await image.decode();
+              showImage(image);
+            } finally {
+              URL.revokeObjectURL(image.src);
+            }
+          }
+          const previousPdf = currentPdf;
+          currentPdf = nextPdf;
+          filename = file.name.replace(/\.[^.]+$/, "") || "photo";
+          $("pdfPages").hidden = !currentPdf;
+          if (previousPdf) await previousPdf.destroy();
+        } catch (error) {
+          if (nextPdf && nextPdf !== currentPdf) await nextPdf.destroy();
+          $("status").textContent = "Could not open this file. " + error.message;
+          return;
+        } finally {
+          setBusy(false);
+        }
+        await detect();
+      }
+
+      $("previous").onclick = () => changePage(pageNumber - 1);
+      $("next").onclick = () => changePage(pageNumber + 1);
+      $("pdfPage").onchange = () => changePage($("pdfPage").valueAsNumber);
       $("open").onclick = () => $("file").click();
       $("file").onchange = (e) => {
-        const f = e.target.files[0];
+        const file = e.target.files[0];
         e.target.value = "";
-        if (!f) return;
-        if (dirty && !confirm("Discard unsaved changes to the current image?")) return;
-        if (!f.type.startsWith("image/")) {
-          $("status").textContent = "Please choose an image.";
-          return;
-        }
-        const url = URL.createObjectURL(f),
-          img = new Image();
-        img.onload = () => {
-          URL.revokeObjectURL(url);
-          const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
-          source.width = Math.max(1, Math.round(img.naturalWidth * scale));
-          source.height = Math.max(1, Math.round(img.naturalHeight * scale));
-          src.drawImage(img, 0, 0, source.width, source.height);
-          canvas.width = source.width;
-          canvas.height = source.height;
-          canvas.hidden = false;
-          canvas.style.display = "block";
-          $("empty").hidden = true;
-          filename = f.name.replace(/\.[^.]+$/, "") || "photo";
-          lines = [];
-          selected = -1;
-          dirty = false;
-          adding = false;
-          $("add").disabled = false;
-          $("save").disabled = false;
-          $("detect").disabled = false;
-          selectLine(-1);
-          detect();
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          $("status").textContent = "Could not open this image.";
-        };
-        img.src = url;
+        openFile(file);
       };
+      acceptFileDrops(openFile);
       $("detect").onclick = detect;
       $("reset").onclick = () => {
         if (selected < 0) return;
@@ -589,7 +685,7 @@
           const a = document.createElement("a"),
             url = URL.createObjectURL(blob);
           a.href = url;
-          a.download = filename + "-edited.png";
+          a.download = filename + (currentPdf ? "-page-" + pageNumber : "") + "-edited.png";
           a.click();
           setTimeout(() => URL.revokeObjectURL(url), 10000);
           dirty = false;
