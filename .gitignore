@@ -1,0 +1,25 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+service-account*.json
+serviceAccountKey.json
+
+# Local dependencies and caches
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.npm/
+.pytest_cache/
+
+# Developer machine files
+.DS_Store
+Thumbs.db
+*.log
