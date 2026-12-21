@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Document Studio</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #edf1f7;
+        color: #17223b;
+        font:
+          15px system-ui,
+          sans-serif;
+      }
+      header {
+        background: #192641;
+        color: #fff;
+        padding: 18px 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      h1 {
+        font-size: 21px;
+        margin: 0;
+      }
+      header p {
+        margin: 4px 0 0;
+        color: #becbe1;
+        font-size: 13px;
+      }
+      .badge {
+        color: #b9ead9;
+        font-size: 13px;
+      }
+      main {
+        max-width: 1100px;
+        margin: auto;
+        padding: 20px;
+      }
+      .bar,
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .bar {
+        margin-bottom: 12px;
+      }
+      .tools {
+        background: #fff;
+        border: 1px solid #d5deea;
+        border-radius: 12px 12px 0 0;
+        padding: 10px;
+        box-shadow: 0 5px 24px #2639540a;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+      button,
+      select,
+      .font-input {
+        border: 1px solid #ced8e6;
+        background: #fff;
+        color: #24344e;
+        border-radius: 7px;
+        padding: 8px 10px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        background: #eaf0fa;
+        border-color: #9eafca;
+      }
+      button.primary {
+        background: #315bd8;
+        color: white;
+        border-color: #315bd8;
+      }
+      button.primary:hover {
+        background: #244bbd;
+      }
+      .title {
+        flex: 1;
+        min-width: 180px;
+        border: 1px solid #ced8e6;
+        border-radius: 7px;
+        padding: 9px 12px;
+        font-weight: 600;
+      }
+      .font-input {
+        width: 145px;
+      }
+      input[type="color"] {
+        width: 36px;
+        height: 36px;
+        border: 1px solid #ced8e6;
+        border-radius: 7px;
+        background: #fff;
+        padding: 3px;
+      }
+      .separator {
+        height: 26px;
+        border-left: 1px solid #d5deea;
+        margin: 0 3px;
+      }
+      .workspace {
+        background: #dce4ef;
+        padding: 30px;
+        min-height: 550px;
+        border: 1px solid #d5deea;
+        border-top: 0;
+      }
+      .page {
+        width: min(100%, 794px);
+        min-height: 900px;
+        background: #fff;
+        margin: auto;
+        padding: 72px 78px;
+        box-shadow: 0 8px 24px #1a2d4a25;
+        outline: none;
+        line-height: 1.5;
+        font:
+          16px/1.5 Arial,
+          sans-serif;
+      }
+      .page:empty:before {
+        content: attr(data-placeholder);
+        color: #a8b3c4;
+        pointer-events: none;
+      }
+      .note {
+        font-size: 13px;
+        color: #53657e;
+        line-height: 1.5;
+        margin: 12px 0;
+      }
+      .status {
+        margin-left: auto;
+        color: #60718a;
+        font-size: 13px;
+      }
+      @media (max-width: 650px) {
+        header {
+          padding: 16px;
+        }
+        main {
+          padding: 10px;
+        }
+        .workspace {
+          padding: 12px;
+        }
+        .page {
+          padding: 35px 28px;
+          min-height: 600px;
+        }
+      }
+      @media print {
+        header,
+        .bar,
+        .tools,
+        .note {
+          display: none;
+        }
+        body,
+        .workspace {
+          background: white;
+        }
+        .workspace {
+          border: 0;
+          padding: 0;
+        }
+        .page {
+          box-shadow: none;
+          width: 100%;
+          min-height: 0;
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Document Studio</h1>
+        <p>A simple editor for your documents</p>
+      </div>
+      <span class="badge">● Works locally</span>
+    </header>
+    <main>
+      <div class="bar">
+        <button id="photo">Edit photo text</button>
+        <span>Open an image to replace text</span>
+      </div>
+      <div class="bar">
+        <input id="title" class="title" aria-label="Document name" value="Untitled document" />
+        <button id="new">New</button>
+        <button id="open">Open</button>
+        <input id="file" type="file" accept=".txt,.html,.htm,.docx,.pdf" hidden />
+        <button id="docx" class="primary">Save DOCX</button>
+        <button id="html">Save HTML</button>
+        <button id="txt">Save TXT</button>
+        <button id="print">Print / PDF</button>
+      </div>
+      <div class="tools">
+        <button data-cmd="bold" title="Bold"><b>B</b></button>
+        <button data-cmd="italic" title="Italic"><i>I</i></button>
+        <button data-cmd="underline" title="Underline"><u>U</u></button>
+        <span class="separator"></span>
+        <select id="font" aria-label="Font">
+          <option value="">Font family</option>
+          <option>Arial</option>
+          <option>Calibri</option>
+          <option>Cambria</option>
+          <option>Georgia</option>
+          <option>Times New Roman</option>
+          <option>Verdana</option>
+          <option>Courier New</option>
+        </select>
+        <input
+          id="customFont"
+          class="font-input"
+          placeholder="Other font name"
+          aria-label="Other font name"
+        />
+        <button id="applyFont">Apply font</button>
+        <select id="size" aria-label="Font size">
+          <option value="">Size</option>
+          <option value="1">Small</option>
+          <option value="2">10 pt</option>
+          <option value="3">12 pt</option>
+          <option value="4">14 pt</option>
+          <option value="5">18 pt</option>
+          <option value="6">24 pt</option>
+          <option value="7">36 pt</option>
+        </select>
+        <input id="color" type="color" value="#17223b" title="Text color" />
+        <span class="separator"></span>
+        <button data-cmd="justifyLeft" title="Align left">≡</button>
+        <button data-cmd="justifyCenter" title="Center">≡</button>
+        <button data-cmd="insertUnorderedList" title="Bullets">• List</button>
+        <button data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+        <button data-cmd="undo" title="Undo">↶</button>
+        <button data-cmd="redo" title="Redo">↷</button>
+        <span id="status" class="status">Ready</span>
+      </div>
+      <p class="note">
+        Open TXT, HTML, DOCX or selectable-text PDF. PDF text is reflowed; layout and images aren't
+        preserved, and scanned PDFs aren't supported. DOCX support covers paragraphs and basic text
+        formatting; tables, images, headers and complex layouts are not preserved. Save copies to keep
+        your originals. TXT does not retain formatting. Use Print / PDF to create a PDF.
+      </p>
+      <div class="workspace">
+        <div
+          id="editor"
+          class="page"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          data-placeholder="Start writing here…"
+        ></div>
+      </div>
+    </main>
+    <script>
+      document.getElementById("photo").onclick = () => {
+        location.href = "Photo Studio.html";
+      };
+      const $ = (id) => document.getElementById(id);
+      const editor = $("editor"),
+        title = $("title"),
+        status = $("status"),
+        file = $("file");
+      let dirty = false,
+        savedRange = null;
+      function markDirty() {
+        dirty = true;
+        status.textContent = "Unsaved changes";
+      }
+      function restoreSelection() {
+        editor.focus();
+        if (savedRange) {
+          const s = getSelection();
+          s.removeAllRanges();
+          s.addRange(savedRange);
+        }
+      }
+      document.addEventListener("selectionchange", () => {
+        const s = getSelection();
+        if (s.rangeCount && editor.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange();
+      });
+      editor.addEventListener("input", markDirty);
+      title.addEventListener("input", markDirty);
+      function command(name, value = null) {
+        restoreSelection();
+        document.execCommand("styleWithCSS", false, true);
+        document.execCommand(name, false, value);
+        markDirty();
+      }
+      document.querySelectorAll("[data-cmd]").forEach((b) => {
+        b.addEventListener("mousedown", (e) => e.preventDefault());
+        b.addEventListener("click", () => command(b.dataset.cmd));
+      });
+      $("font").addEventListener("change", (e) => {
+        if (e.target.value) command("fontName", e.target.value);
+      });
+      $("applyFont").addEventListener("click", () => {
+        const f = $("customFont").value.trim();
+        if (f) command("fontName", f);
+      });
+      $("size").addEventListener("change", (e) => {
+        if (e.target.value) command("fontSize", e.target.value);
+      });
+      $("color").addEventListener("input", (e) => command("foreColor", e.target.value));
+      $("new").onclick = () => {
+        if (dirty && !confirm("Discard unsaved changes?")) return;
+        editor.innerHTML = "";
+        title.value = "Untitled document";
+        savedRange = null;
+        dirty = false;
+        status.textContent = "New document";
+        editor.focus();
+      };
+      $("open").onclick = () => {
+        if (dirty && !confirm("Discard unsaved changes?")) return;
+        file.click();
+      };
+      $("print").onclick = () => window.print();
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c],
+        );
+      function cleanNode(n) {
+        if (n.nodeType === 3) return document.createTextNode(n.data);
+        if (n.nodeType !== 1) return document.createDocumentFragment();
+        const tag = n.tagName.toLowerCase();
+        if (["script", "style", "iframe", "object", "embed", "svg", "img"].includes(tag))
+          return document.createDocumentFragment();
+        const allowed = [
+          "p",
+          "div",
+          "span",
+          "b",
+          "strong",
+          "i",
+          "em",
+          "u",
+          "br",
+          "ul",
+          "ol",
+          "li",
+          "h1",
+          "h2",
+          "h3",
+          "blockquote",
+          "font",
+        ];
+        const out = allowed.includes(tag)
+          ? document.createElement(tag)
+          : document.createDocumentFragment();
+        if (out.nodeType === 1) {
+          for (const prop of [
+            "fontFamily",
+            "fontSize",
+            "fontWeight",
+            "fontStyle",
+            "textDecoration",
+            "color",
+            "textAlign",
+          ]) {
+            const value = n.style[prop];
+            if (value && !/url|expression/i.test(value)) out.style[prop] = value;
+          }
+          if (tag === "font") {
+            if (n.getAttribute("face")) out.setAttribute("face", n.getAttribute("face"));
+            if (n.getAttribute("size")) out.setAttribute("size", n.getAttribute("size"));
+            if (n.getAttribute("color")) out.setAttribute("color", n.getAttribute("color"));
+          }
+        }
+        for (const child of n.childNodes) out.appendChild(cleanNode(child));
+        return out;
+      }
+      function cleanContents(source) {
+        const d = document.createElement("div");
+        for (const n of source.childNodes) d.appendChild(cleanNode(n));
+        return d;
+      }
+      function loadText(s) {
+        editor.replaceChildren();
+        for (const line of s.split(/\r?\n/)) {
+          const p = document.createElement("div");
+          if (line) p.textContent = line;
+          else p.appendChild(document.createElement("br"));
+          editor.appendChild(p);
+        }
+      }
+      function download(data, type, ext) {
+        const name = (title.value.trim() || "document").replace(/[\\/:*?"<>|]/g, "_");
+        const blob = data instanceof Blob ? data : new Blob([data], { type });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name + ext;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        dirty = false;
+        status.textContent = "Copy downloaded";
+      }
+      $("txt").onclick = () => download(editor.innerText, "text/plain;charset=utf-8", ".txt");
+      $("html").onclick = () => {
+        const body = cleanContents(editor);
+        download(
+          '<!doctype html><meta charset="utf-8"><title>' +
+            esc(title.value) +
+            "</title><body>" +
+            body.innerHTML +
+            "</body>",
+          "text/html;charset=utf-8",
+          ".html",
+        );
+      };
+      const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+      const elems = (node, local) => Array.from(node.getElementsByTagNameNS(W, local));
+      const val = (node) =>
+        node ? node.getAttributeNS(W, "val") || node.getAttribute("w:val") || "" : "";
+      async function unzipDocument(buffer) {
+        const v = new DataView(buffer),
+          bytes = new Uint8Array(buffer);
+        let end = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+          if (v.getUint32(i, true) === 0x06054b50) {
+            end = i;
+            break;
+          }
+        }
+        if (end < 0) throw new Error("Not a valid DOCX file");
+        let p = v.getUint32(end + 16, true);
+        const count = v.getUint16(end + 10, true);
+        for (let i = 0; i < count; i++) {
+          if (v.getUint32(p, true) !== 0x02014b50) throw new Error("Invalid ZIP directory");
+          const method = v.getUint16(p + 10, true),
+            size = v.getUint32(p + 20, true),
+            rawSize = v.getUint32(p + 24, true),
+            nl = v.getUint16(p + 28, true),
+            el = v.getUint16(p + 30, true),
+            cl = v.getUint16(p + 32, true),
+            offset = v.getUint32(p + 42, true);
+          const name = new TextDecoder().decode(bytes.slice(p + 46, p + 46 + nl));
+          if (name === "word/document.xml") {
+            if (rawSize > 20000000) throw new Error("Document is too large");
+            const start = offset + 30 + v.getUint16(offset + 26, true) + v.getUint16(offset + 28, true);
+            const data = bytes.slice(start, start + size);
+            if (method === 0) return new TextDecoder().decode(data);
+            if (method !== 8) throw new Error("Unsupported DOCX compression");
+            const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+            return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+          }
+          p += 46 + nl + el + cl;
+        }
+        throw new Error("DOCX document content not found");
+      }
+      async function importDocx(buffer) {
+        const xml = new DOMParser().parseFromString(await unzipDocument(buffer), "application/xml");
+        if (xml.querySelector("parsererror")) throw new Error("Invalid document XML");
+        const body = elems(xml, "body")[0];
+        if (!body) throw new Error("Document body not found");
+        const result = document.createDocumentFragment();
+        for (const para of body.children) {
+          if (para.localName !== "p") continue;
+          const p = document.createElement("p");
+          const align = val(elems(para, "jc")[0]);
+          if (["left", "center", "right", "justify"].includes(align)) p.style.textAlign = align;
+          for (const run of elems(para, "r")) {
+            const span = document.createElement("span"),
+              pr = elems(run, "rPr")[0];
+            if (pr) {
+              if (elems(pr, "b").length && val(elems(pr, "b")[0]) !== "0")
+                span.style.fontWeight = "bold";
+              if (elems(pr, "i").length && val(elems(pr, "i")[0]) !== "0")
+                span.style.fontStyle = "italic";
+              if (elems(pr, "u").length && val(elems(pr, "u")[0]) !== "none")
+                span.style.textDecoration = "underline";
+              const font = elems(pr, "rFonts")[0];
+              if (font)
+                span.style.fontFamily =
+                  font.getAttributeNS(W, "ascii") || font.getAttribute("w:ascii") || "";
+              const sz = parseFloat(val(elems(pr, "sz")[0]));
+              if (sz) span.style.fontSize = sz / 2 + "pt";
+              const col = val(elems(pr, "color")[0]);
+              if (/^[0-9a-f]{6}$/i.test(col)) span.style.color = "#" + col;
+            }
+            for (const n of run.children) {
+              if (n.localName === "t") span.appendChild(document.createTextNode(n.textContent));
+              else if (n.localName === "tab") span.appendChild(document.createTextNode("\t"));
+              else if (n.localName === "br") span.appendChild(document.createElement("br"));
+            }
+            p.appendChild(span);
+          }
+          if (!p.textContent && !p.querySelector("br")) p.appendChild(document.createElement("br"));
+          result.appendChild(p);
+        }
+        return result;
+      }
+      async function importPdf(buffer) {
+        const pdfjs = await import("./vendor/pdf/pdf.min.mjs");
+        pdfjs.GlobalWorkerOptions.workerSrc = "./vendor/pdf/pdf.worker.min.mjs";
+        const pdf = await pdfjs.getDocument({
+          data: new Uint8Array(buffer),
+          cMapUrl: new URL("./vendor/pdf/cmaps/", document.baseURI).href,
+          cMapPacked: true,
+          standardFontDataUrl: new URL("./vendor/pdf/standard_fonts/", document.baseURI).href,
+          isEvalSupported: false,
+        }).promise;
+        const pages = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const tc = await page.getTextContent();
+          let out = "",
+            y = null;
+          for (const item of tc.items) {
+            if (!("str" in item)) continue;
+            const nextY = item.transform[5];
+            if (y !== null && Math.abs(nextY - y) > 2 && out.trim() && !out.endsWith("\n")) out += "\n";
+            out += item.str;
+            out += item.hasEOL ? "\n" : " ";
+            y = nextY;
+          }
+          pages.push(out.trim());
+        }
+        await pdf.destroy();
+        const value = pages.join("\n\n");
+        if (!value.trim()) throw new Error("No selectable text found; this may be a scanned PDF");
+        return value;
+      }
+      file.addEventListener("change", async () => {
+        const f = file.files[0];
+        if (!f) return;
+        try {
+          const ext = f.name.split(".").pop().toLowerCase();
+          if (ext === "pdf") {
+            if (
+              !confirm(
+                "Import selectable PDF text for editing? Layout, formatting and images may be lost. Scanned PDFs may not contain selectable text.",
+              )
+            )
+              return;
+            loadText(await importPdf(await f.arrayBuffer()));
+          } else if (ext === "docx") {
+            const content = await importDocx(await f.arrayBuffer());
+            editor.replaceChildren(content);
+          } else if (ext === "txt") {
+            loadText(await f.text());
+          } else if (ext === "html" || ext === "htm") {
+            const doc = new DOMParser().parseFromString(await f.text(), "text/html");
+            editor.replaceChildren(...cleanContents(doc.body).childNodes);
+          } else throw new Error("Unsupported file type");
+          title.value = f.name.replace(/\.[^.]+$/, "");
+          savedRange = null;
+          dirty = false;
+          status.textContent = "Opened a copy";
+        } catch (e) {
+          alert("Could not open this file: " + e.message);
+        } finally {
+          file.value = "";
+        }
+      });
+      const enc = new TextEncoder();
+      function crc32(data) {
+        let c = 0xffffffff;
+        for (const b of data) {
+          c ^= b;
+          for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (-(c & 1) & 0xedb88320);
+        }
+        return (c ^ 0xffffffff) >>> 0;
+      }
+      function makeZip(entries) {
+        const local = [],
+          central = [];
+        let offset = 0;
+        for (const [name, value] of entries) {
+          const n = enc.encode(name),
+            data = enc.encode(value),
+            crc = crc32(data);
+          const h = new Uint8Array(30 + n.length),
+            hv = new DataView(h.buffer);
+          hv.setUint32(0, 0x04034b50, true);
+          hv.setUint16(4, 20, true);
+          hv.setUint16(6, 0x800, true);
+          hv.setUint32(14, crc, true);
+          hv.setUint32(18, data.length, true);
+          hv.setUint32(22, data.length, true);
+          hv.setUint16(26, n.length, true);
+          h.set(n, 30);
+          local.push(h, data);
+          const c = new Uint8Array(46 + n.length),
+            cv = new DataView(c.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x800, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, data.length, true);
+          cv.setUint32(24, data.length, true);
+          cv.setUint16(28, n.length, true);
+          cv.setUint32(42, offset, true);
+          c.set(n, 46);
+          central.push(c);
+          offset += h.length + data.length;
+        }
+        const size = central.reduce((sum, b) => sum + b.length, 0),
+          end = new Uint8Array(22),
+          ev = new DataView(end.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, size, true);
+        ev.setUint32(16, offset, true);
+        return new Blob([...local, ...central, end], {
+          type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        });
+      }
+      function xmlRuns(n) {
+        if (n.nodeType === 3) {
+          const text = n.data.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "");
+          if (!text) return "";
+          const s = getComputedStyle(n.parentElement || editor),
+            font = s.fontFamily.split(",")[0].replace(/["']/g, ""),
+            size = Math.max(2, Math.round(parseFloat(s.fontSize) * 1.5));
+          const rgb = (s.color.match(/\d+/g) || [0, 0, 0])
+            .slice(0, 3)
+            .map((x) => Math.min(255, Number(x)).toString(16).padStart(2, "0"))
+            .join("");
+          let pr =
+            '<w:rFonts w:ascii="' +
+            esc(font) +
+            '" w:hAnsi="' +
+            esc(font) +
+            '"/><w:sz w:val="' +
+            size +
+            '"/><w:color w:val="' +
+            rgb +
+            '"/>';
+          if (parseInt(s.fontWeight) >= 600 || s.fontWeight === "bold") pr += "<w:b/>";
+          if (s.fontStyle === "italic") pr += "<w:i/>";
+          if (s.textDecorationLine.includes("underline")) pr += '<w:u w:val="single"/>';
+          return (
+            "<w:r><w:rPr>" +
+            pr +
+            '</w:rPr><w:t xml:space="preserve">' +
+            esc(text).replace(/\n/g, '</w:t><w:br/><w:t xml:space="preserve">') +
+            "</w:t></w:r>"
+          );
+        }
+        if (n.nodeType !== 1) return "";
+        if (n.tagName === "BR") return "<w:r><w:br/></w:r>";
+        return Array.from(n.childNodes).map(xmlRuns).join("");
+      }
+      function paragraph(nodes, element) {
+        const a = element ? getComputedStyle(element).textAlign : "left";
+        const align = ["center", "right", "justify"].includes(a) ? a : "left";
+        return (
+          '<w:p><w:pPr><w:jc w:val="' + align + '"/></w:pPr>' + nodes.map(xmlRuns).join("") + "</w:p>"
+        );
+      }
+      function documentXml() {
+        const ps = [],
+          inline = [];
+        const flush = () => {
+          if (inline.length) ps.push(paragraph(inline.splice(0), editor));
+        };
+        for (const n of editor.childNodes) {
+          if (n.nodeType === 1 && ["DIV", "P", "H1", "H2", "H3", "BLOCKQUOTE"].includes(n.tagName)) {
+            flush();
+            ps.push(paragraph(Array.from(n.childNodes), n));
+          } else if (n.nodeType === 1 && ["UL", "OL"].includes(n.tagName)) {
+            flush();
+            for (const li of n.children) {
+              ps.push(paragraph(Array.from(li.childNodes), li));
+            }
+          } else inline.push(n);
+        }
+        flush();
+        return (
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="' +
+          W +
+          '"><w:body>' +
+          (ps.join("") || "<w:p/>") +
+          "<w:sectPr/></w:body></w:document>"
+        );
+      }
+      $("docx").onclick = () => {
+        const types =
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+        const rels =
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+        download(
+          makeZip([
+            ["[Content_Types].xml", types],
+            ["_rels/.rels", rels],
+            ["word/document.xml", documentXml()],
+          ]),
+          "",
+          ".docx",
+        );
+      };
+      window.addEventListener("beforeunload", (e) => {
+        if (dirty) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+    </script>
+  </body>
+</html>
