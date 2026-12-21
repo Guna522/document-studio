@@ -1,5 +1,7 @@
 # Document Studio
 
+[Open Document Studio](https://guna522.github.io/document-studio/)
+
 Document Studio edits text and images in the browser. The static website includes the document editor and the photo text editor. The Windows launcher and local server are unnecessary for web hosting.
 
 ## Run locally
@@ -14,11 +16,14 @@ python3 -m http.server 4100 --bind 127.0.0.1 --directory dist
 
 Open [Document Studio](http://127.0.0.1:4100/). Serve the site over HTTP or HTTPS so the browser can load PDF modules and OCR workers.
 
-## Deploy to Render
+## Publish updates on GitHub Pages
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://dashboard.render.com/blueprint/new?repo=https://github.com/Guna522/document-studio)
+GitHub Pages serves the root of the [gh-pages branch](https://github.com/Guna522/document-studio/tree/gh-pages) over HTTPS. The source lives on `main`. Publishing is a separate step after changing the source.
 
-The [Blueprint](render.yaml) defines one static site on the `main` branch. It publishes only `dist/`. No database, application server or API key is required.
+1. Run the clean install and build commands above on `main`.
+2. In a separate checkout of `gh-pages`, replace the website files with the contents of `dist/`. Keep the empty `.nojekyll` file at the root of the branch.
+3. Review the changes, commit and push to `gh-pages`. Only the built files and `.nojekyll` belong there.
+4. Check the [Pages deployment](https://github.com/Guna522/document-studio/deployments) and verify the public site.
 
 ## Verify a deployment
 
