@@ -14,8 +14,9 @@ async function publish(source, destination = source) {
 }
 
 await publish("index.html");
+await publish("pdf-tools.js");
 for (const name of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
-  await publish("node_modules/pdfjs-dist/build/" + name, "vendor/pdf/" + name);
+  await publish("node_modules/pdfjs-dist/legacy/build/" + name, "vendor/pdf/" + name);
 }
 for (const name of ["cmaps", "standard_fonts", "LICENSE"]) {
   await publish("node_modules/pdfjs-dist/" + name, "vendor/pdf/" + name);

@@ -78,6 +78,10 @@
       button {
         cursor: pointer;
       }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
       button:hover {
         background: #eaf0fa;
         border-color: #9eafca;
@@ -133,6 +137,7 @@
         font:
           16px/1.5 Arial,
           sans-serif;
+        overflow-wrap: anywhere;
       }
       .page:empty:before {
         content: attr(data-placeholder);
@@ -199,14 +204,16 @@
     </header>
     <main>
       <div class="bar">
+        <button id="uploadPdf" class="primary">Upload PDF</button>
+        <input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden />
         <button id="photo">Edit photo text</button>
-        <span>Open an image to replace text</span>
+        <span class="status" id="status" role="status">Ready</span>
       </div>
       <div class="bar">
         <input id="title" class="title" aria-label="Document name" value="Untitled document" />
         <button id="new">New</button>
         <button id="open">Open</button>
-        <input id="file" type="file" accept=".txt,.html,.htm,.docx,.pdf" hidden />
+        <input id="file" type="file" accept=".txt,.html,.htm,.docx,.pdf,application/pdf" hidden />
         <button id="docx" class="primary">Save DOCX</button>
         <button id="html">Save HTML</button>
         <button id="txt">Save TXT</button>
@@ -252,13 +259,11 @@
         <button data-cmd="insertOrderedList" title="Numbered list">1. List</button>
         <button data-cmd="undo" title="Undo">↶</button>
         <button data-cmd="redo" title="Redo">↷</button>
-        <span id="status" class="status">Ready</span>
       </div>
       <p class="note">
-        Open TXT, HTML, DOCX or selectable-text PDF. PDF text is reflowed; layout and images aren't
-        preserved, and scanned PDFs aren't supported. DOCX support covers paragraphs and basic text
-        formatting; tables, images, headers and complex layouts are not preserved. Save copies to keep
-        your originals. TXT does not retain formatting. Use Print / PDF to create a PDF.
+        Open or drop a PDF, DOCX, TXT or HTML file. PDFs open as editable text. English scans use text
+        recognition and may need corrections. For the original page layout, use Edit photo text. DOCX
+        keeps basic formatting. Use Print / PDF to save a PDF.
       </p>
       <div class="workspace">
         <div
@@ -271,7 +276,9 @@
         ></div>
       </div>
     </main>
-    <script>
+    <script type="module">
+      import { acceptFileDrops, isPdf, readPdf } from "./pdf-tools.js";
+
       document.getElementById("photo").onclick = () => {
         location.href = "Photo Studio.html";
       };
@@ -330,10 +337,8 @@
         status.textContent = "New document";
         editor.focus();
       };
-      $("open").onclick = () => {
-        if (dirty && !confirm("Discard unsaved changes?")) return;
-        file.click();
-      };
+      $("open").onclick = () => file.click();
+      $("uploadPdf").onclick = () => $("pdfFile").click();
       $("print").onclick = () => window.print();
       const esc = (s) =>
         String(s).replace(
@@ -511,50 +516,28 @@
         }
         return result;
       }
-      async function importPdf(buffer) {
-        const pdfjs = await import("./vendor/pdf/pdf.min.mjs");
-        pdfjs.GlobalWorkerOptions.workerSrc = "./vendor/pdf/pdf.worker.min.mjs";
-        const pdf = await pdfjs.getDocument({
-          data: new Uint8Array(buffer),
-          cMapUrl: new URL("./vendor/pdf/cmaps/", document.baseURI).href,
-          cMapPacked: true,
-          standardFontDataUrl: new URL("./vendor/pdf/standard_fonts/", document.baseURI).href,
-          isEvalSupported: false,
-        }).promise;
-        const pages = [];
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const tc = await page.getTextContent();
-          let out = "",
-            y = null;
-          for (const item of tc.items) {
-            if (!("str" in item)) continue;
-            const nextY = item.transform[5];
-            if (y !== null && Math.abs(nextY - y) > 2 && out.trim() && !out.endsWith("\n")) out += "\n";
-            out += item.str;
-            out += item.hasEOL ? "\n" : " ";
-            y = nextY;
-          }
-          pages.push(out.trim());
-        }
-        await pdf.destroy();
-        const value = pages.join("\n\n");
-        if (!value.trim()) throw new Error("No selectable text found; this may be a scanned PDF");
-        return value;
+      let importing = false;
+      function setImporting(active) {
+        importing = active;
+        for (const control of document.querySelectorAll("button, input, select"))
+          control.disabled = active;
+        editor.contentEditable = String(!active);
+        editor.setAttribute("aria-busy", String(active));
       }
-      file.addEventListener("change", async () => {
-        const f = file.files[0];
-        if (!f) return;
+
+      async function openFile(f) {
+        if (!f || importing) return;
+        if (dirty && !confirm("Discard unsaved changes and open another file?")) return;
+        setImporting(true);
+        status.textContent = "Opening file…";
         try {
           const ext = f.name.split(".").pop().toLowerCase();
-          if (ext === "pdf") {
-            if (
-              !confirm(
-                "Import selectable PDF text for editing? Layout, formatting and images may be lost. Scanned PDFs may not contain selectable text.",
-              )
-            )
-              return;
-            loadText(await importPdf(await f.arrayBuffer()));
+          let message = "Opened a copy";
+          if (isPdf(f)) {
+            const result = await readPdf(f, (value) => (status.textContent = value));
+            loadText(result.text);
+            if (result.scanned) message = "Opened PDF. Review the recognized text.";
+            if (result.unreadable) message += " Pages without readable text: " + result.unreadable;
           } else if (ext === "docx") {
             const content = await importDocx(await f.arrayBuffer());
             editor.replaceChildren(content);
@@ -563,17 +546,26 @@
           } else if (ext === "html" || ext === "htm") {
             const doc = new DOMParser().parseFromString(await f.text(), "text/html");
             editor.replaceChildren(...cleanContents(doc.body).childNodes);
-          } else throw new Error("Unsupported file type");
+          } else throw new Error("Choose a PDF, DOCX, TXT or HTML file.");
           title.value = f.name.replace(/\.[^.]+$/, "");
           savedRange = null;
           dirty = false;
-          status.textContent = "Opened a copy";
+          status.textContent = message;
         } catch (e) {
-          alert("Could not open this file: " + e.message);
+          status.textContent = "Could not open this file. " + (e.message || "Please try again.");
         } finally {
-          file.value = "";
+          setImporting(false);
         }
-      });
+      }
+
+      for (const picker of [file, $("pdfFile")]) {
+        picker.onchange = () => {
+          const selected = picker.files[0];
+          picker.value = "";
+          openFile(selected);
+        };
+      }
+      acceptFileDrops(openFile);
       const enc = new TextEncoder();
       function crc32(data) {
         let c = 0xffffffff;

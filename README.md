@@ -4,6 +4,13 @@
 
 Document Studio edits text and images in the browser. The static website includes the document editor and the photo text editor. The Windows launcher and local server are unnecessary for web hosting.
 
+## Open a PDF
+
+- Use **Upload PDF**, **Open**, or drag a PDF onto the document editor. The editor imports text in page order. For pages without selectable text it automatically recognizes English text using OCR. Review the result before saving. Images and page layout do not carry over to the text editor.
+- For the original layout, choose **Edit photo text** → **Open image or PDF**. Use the page controls to find a page. Save edits to that page as a PNG before moving to another page.
+
+Choose an unlocked PDF. Files stay on your device. The first scan may take longer while the browser downloads the recognition model.
+
 ## Run locally
 
 Use Node.js 22 or newer, npm, and an HTTP server. The following commands build and serve the site on a computer with Python 3.
@@ -28,11 +35,13 @@ GitHub Pages serves the root of the [gh-pages branch](https://github.com/Guna522
 ## Verify a deployment
 
 1. Open a TXT or HTML file, edit it and download a copy.
-2. Save a DOCX file and open it again. Try a PDF containing selectable text.
+2. Save a DOCX file and open it again. Try a PDF with selectable text and an English scan on separate pages.
 3. Choose **Edit photo text**, open an image with English text, change a detected line and select **Save PNG copy**.
 4. Use **Back to documents** to return to the editor.
 
-DOCX import keeps basic formatting. PDF import extracts selectable text and discards the page layout. Photo recognition works best on clear, straight text. The photo editor scales images to a maximum dimension of 2,000 pixels.
+DOCX import keeps basic formatting. Recognition works best on clear, straight text. The photo editor scales images to a maximum dimension of 2,000 pixels.
+
+The optional browser test uses Python 3, Playwright, Chromium and ReportLab. With the local server running, run `python3 tests/pdf_upload.py`. To test a deployment, pass its URL as the first argument. The test generates its own PDF samples.
 
 ## Privacy and dependencies
 
